@@ -316,6 +316,9 @@ window.PortfolioWorld3D = (function () {
     if (!isMobile) {
       sunLight.castShadow = true;
       sunLight.shadow.mapSize.set(1024, 1024);
+      sunLight.shadow.bias = -0.0005;
+      sunLight.shadow.normalBias = 0.02;
+      sunLight.shadow.radius = 2.5;
     }
     scene.add(sunLight);
 
@@ -372,7 +375,8 @@ window.PortfolioWorld3D = (function () {
       collegePlaster: new THREE.MeshStandardMaterial({ color: 0xdbe2ec, metalness: 0.06, roughness: 0.58 }),
       collegeWindow: new THREE.MeshStandardMaterial({ color: 0x16243a, metalness: 0.72, roughness: 0.14, emissive: 0x0b1f38, emissiveIntensity: 0.35 }),
       collegeRoofRed: new THREE.MeshStandardMaterial({ color: 0x8f342d, metalness: 0.18, roughness: 0.65 }),
-      sandstone: new THREE.MeshStandardMaterial({ color: 0xc9b99b, metalness: 0.05, roughness: 0.85 }),
+      sandstone: new THREE.MeshStandardMaterial({ color: 0xbcb096, metalness: 0.0, roughness: 0.9, emissive: 0x1c1914, emissiveIntensity: 0.24 }),
+      campusLawn: new THREE.MeshStandardMaterial({ color: 0x1e4a38, metalness: 0.0, roughness: 0.92, emissive: 0x0a1e17, emissiveIntensity: 0.3 }),
       asphalt: new THREE.MeshStandardMaterial({ color: 0x262b36, metalness: 0.1, roughness: 0.9 }),
       ironGate: new THREE.MeshStandardMaterial({ color: 0x1a1e26, metalness: 0.78, roughness: 0.35 }),
       lushGreen: new THREE.MeshStandardMaterial({ color: 0x236339, roughness: 0.78 }),
@@ -713,23 +717,45 @@ window.PortfolioWorld3D = (function () {
         g.position.set(x1, 0, z1);
         scene.add(g);
 
-        // Campus landscaped grounds & warm architectural lighting
-        const campusGround = new THREE.Mesh(new THREE.BoxGeometry(42, 0.16, 30), M.lawn);
-        campusGround.position.set(4, 0.0, -1);
+        // Soft radial contact shadow material (grounds buildings & trees cleanly without darkening pathways)
+        const contactShadowMat = (function () {
+          const c = document.createElement('canvas');
+          c.width = 128; c.height = 128;
+          const ctx = c.getContext('2d');
+          const grad = ctx.createRadialGradient(64, 64, 8, 64, 64, 62);
+          grad.addColorStop(0, 'rgba(6, 10, 18, 0.42)');
+          grad.addColorStop(0.55, 'rgba(6, 10, 18, 0.18)');
+          grad.addColorStop(1, 'rgba(6, 10, 18, 0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, 128, 128);
+          const tex = new THREE.CanvasTexture(c);
+          return new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+        })();
+
+        // Campus landscaped grounds — cleanly tiered BELOW boulevard road (road top = +0.08, lawn top = +0.02 -> zero z-fighting!)
+        const campusGround = new THREE.Mesh(new THREE.BoxGeometry(42, 0.14, 30), M.campusLawn);
+        campusGround.position.set(4, -0.05, -1);
         g.add(campusGround);
 
-        // Curved Sandstone Forecourt Plaza in front of the real college portico
-        const forecourt = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.6, 0.18, 32), M.sandstone);
-        forecourt.position.set(8.6, 0.05, 1.5);
+        // Curved Sandstone Forecourt Plaza — positioned cleanly outside road & bollards (left edge x=+3.6 > road edge +2.9, top = +0.055)
+        const forecourt = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.8, 0.11, 36), M.sandstone);
+        forecourt.position.set(9.4, 0.0, 1.5);
         g.add(forecourt);
 
-        // Semicircular manicured green lawn island right in front of the entrance portico
-        const lawnIsland = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.85, 0.26, 24), M.lushGreen);
-        lawnIsland.position.set(9.2, 0.1, 1.6);
-        const lawnCurb = new THREE.Mesh(new THREE.TorusGeometry(2.75, 0.08, 8, 32), M.collegeWhite);
+        // Semicircular manicured green lawn island right in front of the entrance portico (sits cleanly on forecourt)
+        const lawnIsland = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.55, 0.18, 28), M.lushGreen);
+        lawnIsland.position.set(9.6, 0.1, 1.6);
+        const lawnCurb = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.07, 8, 32), M.collegeWhite);
         lawnCurb.rotation.x = Math.PI / 2;
-        lawnCurb.position.set(9.2, 0.22, 1.6);
+        lawnCurb.position.set(9.6, 0.19, 1.6);
         g.add(lawnIsland, lawnCurb);
+
+        // Subtle architectural contact shadow beneath the main college complex
+        const buildingShadow = new THREE.Mesh(new THREE.PlaneGeometry(24, 15), contactShadowMat);
+        buildingShadow.rotation.x = -Math.PI / 2;
+        buildingShadow.rotation.z = Math.PI * 0.44;
+        buildingShadow.position.set(14.5, 0.032, -2.5);
+        g.add(buildingShadow);
 
         // Tall White Campus Flagpole on the forecourt edge (matching photo)
         const flagBase = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 0.28, 12), M.collegeWhite);
@@ -878,7 +904,10 @@ window.PortfolioWorld3D = (function () {
           c2.position.set(0.55 * scale, 2.1 * scale, 0.35 * scale);
           const c3 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.82 * scale, 1), M.lushGreen);
           c3.position.set(-0.5 * scale, 2.2 * scale, -0.3 * scale);
-          t.add(trunk, c1, c2, c3);
+          const tShadow = new THREE.Mesh(new THREE.PlaneGeometry(2.8 * scale, 2.8 * scale), contactShadowMat);
+          tShadow.rotation.x = -Math.PI / 2;
+          tShadow.position.y = 0.032;
+          t.add(trunk, c1, c2, c3, tShadow);
           g.add(t);
         }
 
@@ -935,10 +964,14 @@ window.PortfolioWorld3D = (function () {
         makeClickable(photoBoard, collegePayload);
         makeClickable(fasciaSign, collegePayload);
 
-        // Warm campus daylight/golden-hour accent light on the college facade
-        const campusLight = new THREE.PointLight(0xfff1cc, 2.6, 32, 1.5);
-        campusLight.position.set(7.5, 7.5, 4.5);
-        g.add(campusLight);
+        // Balanced 3-point architectural campus illumination (even floor & pathway visibility, no harsh dark patches)
+        const campusKeyLight = new THREE.PointLight(0xfff0cc, 1.75, 40, 1.15);
+        campusKeyLight.position.set(10.5, 10.0, 5.5);
+        const campusFillLeft = new THREE.PointLight(0xd8e8ff, 1.55, 38, 1.15);
+        campusFillLeft.position.set(-7.0, 9.0, 2.5);
+        const campusRearFill = new THREE.PointLight(0xffe8ba, 1.25, 34, 1.15);
+        campusRearFill.position.set(6.0, 7.5, -8.5);
+        g.add(campusKeyLight, campusFillLeft, campusRearFill);
 
         if (!isMobile) {
           spawnDecorativeNPC(g, 5.2, 6.2, 5.2, -3.5, 0.32, 0.2);
