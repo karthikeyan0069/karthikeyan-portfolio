@@ -1,0 +1,1 @@
+Your original photograph is installed at assets/portrait.jpg (768x1024) and mirrored in js/portrait-data.js for offline file:// support. To swap it later, replace assets/portrait.jpg or click 'Load Portrait Photo into 3D Frame' on index.html.
